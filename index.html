@@ -857,43 +857,28 @@ function runClassification() {
   classes.forEach(a => { cm[a] = {}; classes.forEach(b => cm[a][b]=0); });
   actual.forEach((a,i) => { if(cm[a]&&cm[a][predicted[i]]!==undefined) cm[a][predicted[i]]++; });
 
-  const cmData = [];
+  // Grouped bar confusion matrix — works with base Chart.js, no plugin needed
   const cmLabels = classes;
-  cmLabels.forEach((r,ri) => cmLabels.forEach((c,ci) => cmData.push({x:c,y:r,v:cm[r][c]||0})));
+  const cmDatasets = cmLabels.map((predicted_cls, ci) => ({
+    label: 'Predicted: ' + predicted_cls,
+    data: cmLabels.map(actual_cls => cm[actual_cls][predicted_cls] || 0),
+    backgroundColor: CLUSTER_COLORS[ci] + 'cc',
+    borderColor: CLUSTER_COLORS[ci],
+    borderWidth: 1
+  }));
 
   makeChart('chart-confusion', {
-    type: 'matrix',
-    data: {
-      datasets:[{
-        data: cmData,
-        backgroundColor: ctx => {
-          const v = ctx.dataset.data[ctx.dataIndex].v;
-          const max = Math.max(...cmData.map(d=>d.v));
-          const alpha = max > 0 ? 0.1 + 0.85*(v/max) : 0.1;
-          return `rgba(0,212,255,${alpha})`;
-        },
-        width: ({chart}) => (chart.chartArea||{width:200}).width / cmLabels.length - 2,
-        height: ({chart}) => (chart.chartArea||{height:200}).height / cmLabels.length - 2,
-      }]
-    },
-    options:{
-      responsive:true,
-      plugins:{
-        legend:{display:false},
-        tooltip:{callbacks:{label:ctx=>`Count: ${ctx.dataset.data[ctx.dataIndex].v}`}}
-      },
-      scales:{
-        x:{type:'category',labels:cmLabels,title:{display:true,text:'Predicted'}},
-        y:{type:'category',labels:[...cmLabels].reverse(),title:{display:true,text:'Actual'}}
+    type: 'bar',
+    data: { labels: cmLabels.map(l => 'Actual: ' + l), datasets: cmDatasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'top', labels: { color: '#cdd8e8', boxWidth: 12 } } },
+      scales: {
+        x: { title: { display: true, text: 'Actual Class' }, ticks: { color: '#94a3b8' }, grid: { color: '#1c2a3d' } },
+        y: { title: { display: true, text: 'Count' }, ticks: { color: '#94a3b8' }, grid: { color: '#1c2a3d' } }
       }
     }
   });
-
-  // If matrix plugin not available, fallback bar
-  setTimeout(() => {
-    if (!document.getElementById('chart-confusion').getContext('2d').canvas) return;
-    // Fallback: grouped bar
-  },100);
 
   // Metrics
   const acc = actual.filter((a,i)=>a===predicted[i]).length / actual.length;
